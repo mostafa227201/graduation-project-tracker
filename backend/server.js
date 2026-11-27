@@ -1,4 +1,4 @@
-const { createApp } = require('./app');
+const { createApp } = require('./http-app');
 const { allMounts } = require('./mounts');
 const { settings } = require('./shared/config');
 const { subscribeLocal } = require('./shared/events');

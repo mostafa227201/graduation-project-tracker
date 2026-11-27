@@ -14,4 +14,4 @@ if (port === '4566') {
 
 const API_BASE_URL = `${API_ROOT}/api`;
 
-const TURNSTILE_SITE_KEY = '1x00000000000000000000AA';
+const TURNSTILE_SITE_KEY = hostname.endsWith('.vercel.app') ? '0x4AAAAAAGVzhxh6Pj1nTLTi' : '1x00000000000000000000AA';

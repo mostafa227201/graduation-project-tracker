@@ -3,7 +3,7 @@ const path = require('path');
 const zlib = require('zlib');
 
 const root = path.join(__dirname, '..');
-const include = ['app.js', 'mounts.js', 'package.json', 'lambdas', 'shared', 'controllers', 'routes', 'services', 'node_modules'];
+const include = ['http-app.js', 'mounts.js', 'package.json', 'lambdas', 'shared', 'controllers', 'routes', 'services', 'node_modules'];
 const output = path.join(root, 'lambda.zip');
 
 if (!fs.existsSync(path.join(root, 'node_modules', 'serverless-http'))) {

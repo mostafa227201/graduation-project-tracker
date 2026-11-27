@@ -35,7 +35,7 @@ The Phase 1 deployment (frontend and API on Vercel, Neon Postgres) still works a
 ```
 frontend/        index.html (login), projects.html, project.html, dashboard.html, css/, js/
 backend/
-  app.js         Express app shared by every entry point
+  http-app.js    Express app shared by every entry point
   mounts.js      which routes belong to which service
   server.js      local and Vercel entry point (all services in one app)
   lambdas/       one Lambda entry point per service

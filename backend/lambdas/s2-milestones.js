@@ -1,5 +1,5 @@
 const serverless = require('serverless-http');
-const { createApp } = require('../app');
+const { createApp } = require('../http-app');
 const { s2Mounts } = require('../mounts');
 const { loadConfig } = require('../shared/config');
 const { log } = require('../shared/logger');
