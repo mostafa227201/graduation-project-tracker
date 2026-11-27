@@ -1,3 +1,4 @@
+const express = require('express');
 const { createApp } = require('./http-app');
 const { allMounts } = require('./mounts');
 const { settings } = require('./shared/config');
@@ -8,7 +9,9 @@ const { onMilestoneSubmitted } = require('./services/reviewEvents');
 subscribeLocal('ProjectAccepted', onProjectAccepted);
 subscribeLocal('MilestoneSubmitted', onMilestoneSubmitted);
 
-const app = createApp({ service: 'all-local', mounts: allMounts });
+const app = express();
+app.disable('x-powered-by');
+app.use(createApp({ service: 'all-local', mounts: allMounts }));
 
 app.listen(settings.port, () => {
   console.log(`Graduation Project Tracker API on http://localhost:${settings.port}`);
