@@ -1,6 +1,8 @@
-# Setup and deployment (Week 6 checkpoint)
+# Setup and deployment: local and Vercel backup
 
-Goal: login plus S1 "register project" and "view/search projects" working on public HTTPS URLs.
+This guide covers running the API on your PC and the Phase 1 deployment on Vercel, which is now the backup. The final deployment on Floci is in [floci-deploy.md](floci-deploy.md).
+
+Locally, all three services run in one Express app (`npm run dev`), events are handled in the same process, file uploads are off (submit links instead) and the risk history is not saved. Everything else works the same as on Floci.
 
 Accounts needed (all free, sign in with the same GitHub account): GitHub, Neon (Free plan), Vercel (Hobby, "personal projects", do not start the Pro trial), Cloudflare (Free).
 
@@ -32,6 +34,7 @@ git push -u origin main
 3. On **each** branch, open SQL Editor and run `backend/db/001_schema.sql`.
 4. Least privilege (recommended now, required before the final demo): run `backend/db/002_app_role.sql` on each branch after replacing `CHANGE-ME` with a long random password. Do not save the real password in the file.
 5. Connect > choose the branch > copy the pooled connection string. If you created `app_user`, replace the user name and password at the start of the string (`postgresql://USER:PASSWORD@...`) with `app_user` and its password. The string is a secret.
+6. Final phase: on each branch, also run `backend/db/003_s1_final_phase.sql`, `004_s2_milestones.sql` and `005_s3_reviews.sql`, in that order. Run them as the owner (the default Neon user), not as `app_user`. They are safe to run again.
 
 ## 3. Run locally
 

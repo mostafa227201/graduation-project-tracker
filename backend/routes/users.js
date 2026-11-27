@@ -1,9 +1,15 @@
 const express = require('express');
-const usersController = require('../controllers/users');
-const { requireAuth } = require('../shared/auth');
+const users = require('../controllers/users');
+const { requireAuth, requireRole } = require('../shared/auth');
+const { requireJsonBody } = require('../shared/validate');
 
-const router = express.Router();
+const supervisorsRouter = express.Router();
+supervisorsRouter.get('/', requireAuth, users.listSupervisors);
 
-router.get('/', requireAuth, usersController.listSupervisors);
+const usersRouter = express.Router();
+usersRouter.use(requireAuth, requireRole('admin'));
+usersRouter.get('/', users.listUsers);
+usersRouter.post('/', requireJsonBody, users.createUser);
+usersRouter.patch('/:id/status', requireJsonBody, users.setUserStatus);
 
-module.exports = router;
+module.exports = { supervisorsRouter, usersRouter };

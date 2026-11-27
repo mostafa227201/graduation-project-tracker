@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project | Graduation Project Tracker</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-app">
+<header class="topbar">
+    <a class="brand" href="projects.html">Graduation Project Tracker</a>
+    <nav id="nav" class="nav" aria-label="Main"></nav>
+    <div class="account">
+        <span id="user-line">Loading...</span>
+        <button type="button" id="logout-button" class="ghost">Log out</button>
+    </div>
+</header>
+
+<main class="detail">
+    <p class="message" id="page-message" aria-live="polite"></p>
+
+    <section class="detail-head" id="head" hidden>
+        <div class="project-head">
+            <h1 id="project-title"></h1>
+            <span id="project-status" class="status"></span>
+        </div>
+        <p class="meta" id="project-meta"></p>
+        <p class="description" id="project-description"></p>
+        <p class="notice" id="project-notice" hidden></p>
+    </section>
+
+    <div class="detail-grid" id="detail-grid" hidden>
+        <div class="detail-main">
+            <section class="panel" id="milestones-panel">
+                <h2>Milestones</h2>
+                <p class="hint" id="milestones-hint"></p>
+                <ol class="timeline" id="timeline" aria-label="Milestones"></ol>
+                <div id="milestone-detail"></div>
+            </section>
+
+            <section class="panel" id="supervision-panel" hidden>
+                <h2>Supervision request</h2>
+                <p class="hint">Accepting locks the team and opens the milestones. A team needs 2 to 4 members. Declining needs a short reason, which the team sees.</p>
+                <form id="supervision-form" novalidate>
+                    <label for="supervision-note">Note to the team <span class="label-note">required when declining</span></label>
+                    <textarea id="supervision-note" maxlength="500"></textarea>
+                    <div class="button-row">
+                        <button type="button" data-decision="accepted">Accept project</button>
+                        <button type="button" data-decision="declined" class="secondary">Decline</button>
+                    </div>
+                </form>
+                <p class="message" id="supervision-message" aria-live="polite"></p>
+            </section>
+
+            <section class="panel" id="edit-panel" hidden>
+                <h2>Project details</h2>
+                <p class="hint" id="edit-hint">You can change the details until the supervisor accepts. After a decline, choose another supervisor to send the request again.</p>
+                <form id="edit-form" novalidate>
+                    <label for="edit-title">Project title</label>
+                    <input id="edit-title" name="title" type="text" minlength="3" maxlength="120" required>
+                    <label for="edit-description">What the project does</label>
+                    <textarea id="edit-description" name="description" minlength="10" maxlength="1000" required></textarea>
+                    <label for="edit-team">Team name</label>
+                    <input id="edit-team" name="teamName" type="text" minlength="2" maxlength="60" required>
+                    <label for="edit-repo">GitHub repository <span class="label-note">optional</span></label>
+                    <input id="edit-repo" name="repoUrl" type="url" placeholder="https://github.com/owner/repository">
+                    <label for="edit-supervisor">Supervisor</label>
+                    <select id="edit-supervisor" name="supervisorId" required></select>
+                    <button type="submit">Save changes</button>
+                </form>
+                <p class="message" id="edit-message" aria-live="polite"></p>
+            </section>
+        </div>
+
+        <aside class="detail-side">
+            <section class="panel" id="team-panel">
+                <h2>Team</h2>
+                <ul class="plain-list" id="members-list"></ul>
+                <div id="invite-area" hidden>
+                    <h3>Invite a teammate</h3>
+                    <p class="hint">They must accept. Invitations expire after 7 days. Pending invitations count towards the limit of 4.</p>
+                    <form id="invite-form" class="inline-form" novalidate>
+                        <label for="invite-email" class="visually-hidden">Student email</label>
+                        <input id="invite-email" name="email" type="email" maxlength="254" placeholder="student@university.edu" required>
+                        <button type="submit" class="secondary">Invite</button>
+                    </form>
+                    <ul class="plain-list" id="invitations-list"></ul>
+                    <button type="button" id="leave-button" class="ghost danger">Leave this team</button>
+                </div>
+                <p class="message" id="team-message" aria-live="polite"></p>
+            </section>
+
+            <section class="panel" id="risk-panel" hidden>
+                <h2>Progress</h2>
+                <div id="risk-current"></div>
+                <ol class="risk-history" id="risk-history" aria-label="Risk history"></ol>
+                <p class="hint" id="risk-note"></p>
+            </section>
+
+            <section class="panel" id="repo-panel">
+                <h2>GitHub activity</h2>
+                <div id="repo-body"></div>
+                <button type="button" id="repo-refresh" class="ghost" hidden>Check again</button>
+            </section>
+
+            <section class="panel" id="admin-panel" hidden>
+                <h2>Change supervisor</h2>
+                <p class="hint">Use this when a supervisor leaves. The project keeps its status and milestones.</p>
+                <form id="reassign-form" class="inline-form" novalidate>
+                    <label for="reassign-supervisor" class="visually-hidden">New supervisor</label>
+                    <select id="reassign-supervisor" required></select>
+                    <button type="submit" class="secondary">Reassign</button>
+                </form>
+                <p class="message" id="admin-message" aria-live="polite"></p>
+            </section>
+        </aside>
+    </div>
+</main>
+
+<script src="js/config.js" defer></script>
+<script src="js/api.js" defer></script>
+<script src="js/ui.js" defer></script>
+<script src="js/project.js" defer></script>
+</body>
+</html>

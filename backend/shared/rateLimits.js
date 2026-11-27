@@ -1,7 +1,3 @@
-// Rate limits slow down password guessing and mass account creation.
-// Limitation (documented): on Vercel each function instance keeps its own counters in memory,
-// so the limit is per instance, not global. A shared store would fix this but is beyond
-// coursework scale. Turnstile and bcrypt add further protection.
 const { rateLimit } = require('express-rate-limit');
 const { log, hashIp } = require('./logger');
 
@@ -12,7 +8,6 @@ function limitReached(event, message) {
   };
 }
 
-// 5 FAILED logins per 15 minutes per address. Successful logins do not count.
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -22,7 +17,6 @@ const loginLimiter = rateLimit({
   handler: limitReached('auth.login.rate_limited', 'Too many failed logins. Try again in 15 minutes.')
 });
 
-// 10 registrations per hour per address.
 const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 10,
@@ -31,4 +25,13 @@ const registerLimiter = rateLimit({
   handler: limitReached('auth.register.rate_limited', 'Too many accounts created. Try again later.')
 });
 
-module.exports = { loginLimiter, registerLimiter };
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  keyGenerator: (req) => `user-${req.user.id}`,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: limitReached('submission.upload_rate_limited', 'Too many uploads. Try again later.')
+});
+
+module.exports = { loginLimiter, registerLimiter, uploadLimiter };

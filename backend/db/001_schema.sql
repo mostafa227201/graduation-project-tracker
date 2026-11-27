@@ -1,7 +1,3 @@
--- Graduation Project Tracker: schema version 1 (Week 6 checkpoint)
--- Run once in the Neon SQL Editor, first on the development branch, then on production.
--- Later files (002_..., 003_...) add the milestone, submission and comment tables.
-
 CREATE TABLE users (
   id            INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name          VARCHAR(100) NOT NULL,
@@ -25,7 +21,6 @@ CREATE TABLE projects (
   updated_at         TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 
--- A student can belong to one project only, so user_id is UNIQUE.
 CREATE TABLE project_members (
   project_id INTEGER     NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
   user_id    INTEGER     NOT NULL UNIQUE REFERENCES users (id),

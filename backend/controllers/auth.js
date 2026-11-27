@@ -1,5 +1,3 @@
-// Shared authentication: register, login, current user. (Lead: Mostafa Zeiad)
-// Controller = validate the request, call the service, choose the status code.
 const userService = require('../services/userService');
 const { signToken, TOKEN_LIFETIME_SECONDS } = require('../shared/auth');
 const { sendError } = require('../shared/errors');
@@ -7,14 +5,10 @@ const { log, hashIp } = require('../shared/logger');
 const { UNIQUE_VIOLATION } = require('../shared/db');
 const { checkText, checkEmail, checkPassword, findUnknownField } = require('../shared/validate');
 
-// POST /api/auth/register  ->  201 { user }
-// Anyone can create a STUDENT account. Supervisor and admin accounts are created
-// by staff (scripts/create-staff.js), never through this endpoint.
 async function register(req, res, next) {
   try {
     const unknown = findUnknownField(req.body, ['name', 'email', 'password']);
     if (unknown) {
-      // e.g. a client trying {"role": "admin"} is refused, not silently ignored
       log('warn', 'auth.register.rejected_field', { requestId: req.requestId, field: unknown });
       return sendError(res, 400, 'VALIDATION_ERROR', `Field "${unknown}" is not allowed.`);
     }
@@ -34,12 +28,9 @@ async function register(req, res, next) {
   }
 }
 
-// POST /api/auth/login  ->  200 { token, expiresIn, user }
 async function login(req, res, next) {
   try {
     const { email, password } = req.body;
-    // Same generic message for every failure so the response does not reveal
-    // whether the email exists.
     if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       return sendError(res, 400, 'VALIDATION_ERROR', 'Email and password are required.');
     }
@@ -48,6 +39,11 @@ async function login(req, res, next) {
     if (!user) {
       log('warn', 'auth.login.failed', { requestId: req.requestId, ipHash: hashIp(req.ip) });
       return sendError(res, 401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
+    }
+
+    if (!user.active) {
+      log('warn', 'auth.login.inactive', { requestId: req.requestId, userId: user.id });
+      return sendError(res, 403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Contact the project coordinator.');
     }
 
     log('info', 'auth.login.success', { requestId: req.requestId, userId: user.id, role: user.role });
@@ -61,7 +57,6 @@ async function login(req, res, next) {
   }
 }
 
-// GET /api/auth/me  ->  200 { user }   (requireAuth runs first)
 async function me(req, res, next) {
   try {
     const user = await userService.findById(req.user.id);

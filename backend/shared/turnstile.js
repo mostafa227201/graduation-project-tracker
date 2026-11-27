@@ -1,16 +1,12 @@
-// Cloudflare Turnstile: proves a person (not a script) used the login or registration form.
-// The browser widget produces a one-time token and sends it in the X-Turnstile-Token header.
-// Only the server knows TURNSTILE_SECRET_KEY, so only the server can ask Cloudflare
-// whether the token is genuine. A widget in the browser on its own protects nothing.
-const config = require('./config');
+const { getConfig } = require('./config');
 const { sendError } = require('./errors');
 const { log } = require('./logger');
 
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
 async function verifyTurnstile(req, res, next) {
+  const config = getConfig();
   if (!config.turnstileSecret) {
-    // Allowed on a developer laptop only. config.js reports the missing key in production.
     log('warn', 'turnstile.skipped', { requestId: req.requestId, reason: 'no secret configured' });
     return next();
   }

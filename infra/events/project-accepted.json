@@ -1,0 +1,6 @@
+{
+  "version": "0",
+  "source": "gpt.s1-projects",
+  "detail-type": "ProjectAccepted",
+  "detail": { "projectId": 1, "supervisorId": 2, "acceptedAt": "2026-11-25T10:00:00Z" }
+}

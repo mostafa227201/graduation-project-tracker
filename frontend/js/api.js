@@ -1,9 +1,6 @@
-// Shared request helper used by every page. It adds the API address, the JSON headers
-// and the login token, and turns API errors into readable messages.
 const TOKEN_KEY = 'gpt.token';
 const USER_KEY = 'gpt.user';
 
-// The token is kept for this browser tab only (sessionStorage) and expires after one hour.
 const session = {
   save(token, user) {
     sessionStorage.setItem(TOKEN_KEY, token);
@@ -33,7 +30,6 @@ class ApiError extends Error {
   }
 }
 
-// apiRequest('/projects', { method: 'POST', body: {...}, headers: {...} })
 async function apiRequest(path, { method = 'GET', body, headers = {} } = {}) {
   const requestHeaders = { Accept: 'application/json', ...headers };
   const token = session.token();
@@ -57,10 +53,13 @@ async function apiRequest(path, { method = 'GET', body, headers = {} } = {}) {
   }
 
   if (!response.ok) {
-    // Expired or invalid login: forget it and go back to the login page.
     if (response.status === 401 && token) {
       session.clear();
       window.location.href = 'index.html?expired=1';
+    }
+    if (response.status === 403 && data?.error?.code === 'ACCOUNT_DISABLED' && token) {
+      session.clear();
+      window.location.href = 'index.html?disabled=1';
     }
     const message = data?.error?.message || `Request failed (${response.status}).`;
     throw new ApiError(response.status, data?.error?.code || 'UNKNOWN', message);
@@ -69,7 +68,6 @@ async function apiRequest(path, { method = 'GET', body, headers = {} } = {}) {
   return data;
 }
 
-// Writes a message safely (textContent, never innerHTML) and colours it.
 function showMessage(element, text, kind = 'info') {
   element.textContent = text;
   element.dataset.kind = kind;

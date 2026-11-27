@@ -1,14 +1,17 @@
-// Frontend configuration. Nothing here is secret: every visitor can read this file.
-// Never put DATABASE_URL, JWT_SECRET or the Turnstile SECRET key here.
-const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const FLOCI_API = 'http://c6cc546ebd.execute-api.localhost.floci.io:4566';
 
-// Address of the API: local laptop or the deployed Vercel API project.
-const API_BASE_URL = isLocal
-  ? 'http://localhost:3000/api'
-  : 'https://gradtracker-api.vercel.app/api';
+const VERCEL_API = 'https://gradtracker-api.vercel.app';
 
-// Turnstile SITE key (public). Cloudflare's TEST key for now (Phase 1).
-// Final phase: replace the second value with the real site key of your widget.
-const TURNSTILE_SITE_KEY = isLocal
-  ? '1x00000000000000000000AA'
-  : '1x00000000000000000000AA';
+const { hostname, port } = window.location;
+let API_ROOT;
+if (port === '4566') {
+  API_ROOT = FLOCI_API;
+} else if (['localhost', '127.0.0.1'].includes(hostname)) {
+  API_ROOT = 'http://localhost:3000';
+} else {
+  API_ROOT = VERCEL_API;
+}
+
+const API_BASE_URL = `${API_ROOT}/api`;
+
+const TURNSTILE_SITE_KEY = '1x00000000000000000000AA';

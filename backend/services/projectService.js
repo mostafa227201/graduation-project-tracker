@@ -1,23 +1,31 @@
-// S1 Team and Project Registration: data operations for projects and project_members.
-// Owner: Mostafa Zeiad
 const { getSql } = require('../shared/db');
 
-// The columns returned for a project, with camelCase names for the JSON response.
+const TEAM_MIN = 2;
+const TEAM_MAX = 4;
+const EDITABLE_STATUSES = ['pending', 'declined'];
+
 const PROJECT_COLUMNS = `
   p.id,
   p.title,
   p.description,
-  p.team_name          AS "teamName",
-  p.repo_url           AS "repoUrl",
-  p.supervision_status AS "supervisionStatus",
-  p.created_at         AS "createdAt",
-  s.id                 AS "supervisorId",
-  s.name               AS "supervisorName",
+  p.team_name              AS "teamName",
+  p.repo_url               AS "repoUrl",
+  p.supervision_status     AS "supervisionStatus",
+  p.supervision_note       AS "supervisionNote",
+  p.supervision_decided_at AS "supervisionDecidedAt",
+  p.created_at             AS "createdAt",
+  p.updated_at             AS "updatedAt",
+  s.id                     AS "supervisorId",
+  s.name                   AS "supervisorName",
   (SELECT count(*)::int FROM project_members pm WHERE pm.project_id = p.id) AS "memberCount"`;
+
+function isEditable(project) {
+  return EDITABLE_STATUSES.includes(project.supervisionStatus);
+}
 
 async function isSupervisor(userId) {
   const sql = getSql();
-  const rows = await sql`SELECT 1 FROM users WHERE id = ${userId} AND role = 'supervisor'`;
+  const rows = await sql`SELECT 1 FROM users WHERE id = ${userId} AND role = 'supervisor' AND active`;
   return rows.length > 0;
 }
 
@@ -27,10 +35,13 @@ async function findProjectIdForStudent(userId) {
   return rows[0] ? rows[0].project_id : null;
 }
 
-// Creates the project AND adds the student as its first member in ONE statement,
-// so the database never holds a project without its creator (or the other way round).
-// If the student joined another project at the same moment, the UNIQUE constraint on
-// project_members.user_id fails and the whole statement is undone.
+async function isMember(projectId, userId) {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT 1 FROM project_members WHERE project_id = ${projectId} AND user_id = ${userId}`;
+  return rows.length > 0;
+}
+
 async function createProject(user, input) {
   const sql = getSql();
   const rows = await sql`
@@ -58,16 +69,10 @@ async function getProjectById(id) {
   return rows[0] || null;
 }
 
-// Escapes % and _ so search text is matched literally inside ILIKE.
 function likePattern(text) {
   return `%${text.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`;
 }
 
-// Lists the projects this user is allowed to see:
-//   student    -> only the project they are a member of
-//   supervisor -> only projects they supervise (or were asked to supervise)
-//   admin      -> all projects
-// The filter is built in SQL here, on the server, not in the browser.
 async function listProjects(user, { search, status }) {
   const sql = getSql();
   const conditions = [];
@@ -80,7 +85,7 @@ async function listProjects(user, { search, status }) {
     params.push(user.id);
     conditions.push(`p.supervisor_id = $${params.length}`);
   } else if (user.role !== 'admin') {
-    return []; // unknown role sees nothing
+    return [];
   }
 
   if (search) {
@@ -93,7 +98,6 @@ async function listProjects(user, { search, status }) {
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
-  // Only fixed SQL text and $n placeholders are joined above; user input travels in params.
   return sql.query(
     `SELECT ${PROJECT_COLUMNS}
      FROM projects p JOIN users s ON s.id = p.supervisor_id
@@ -104,34 +108,126 @@ async function listProjects(user, { search, status }) {
   );
 }
 
-// Access rule shared with S2 and S3: may this user see this project?
-// Returns the project, or null when it does not exist OR the user may not see it
-// (the caller answers 404 in both cases so other teams' projects are not revealed).
 async function getProjectForUser(user, projectId) {
   const project = await getProjectById(projectId);
   if (!project) return null;
   if (user.role === 'admin') return project;
   if (user.role === 'supervisor' && project.supervisorId === user.id) return project;
-  if (user.role === 'student' && (await findProjectIdForStudent(user.id)) === project.id) return project;
+  if (user.role === 'student' && (await isMember(project.id, user.id))) return project;
   return null;
 }
 
 async function listMembers(projectId) {
   const sql = getSql();
   return sql`
-    SELECT u.id, u.name, m.joined_at AS "joinedAt"
+    SELECT u.id, u.name, u.email, m.joined_at AS "joinedAt"
     FROM project_members m JOIN users u ON u.id = m.user_id
     WHERE m.project_id = ${projectId}
     ORDER BY m.joined_at`;
 }
 
+async function updateProject(projectId, fields) {
+  const sql = getSql();
+  const rows = await sql`
+    UPDATE projects SET
+      title       = ${fields.title},
+      description = ${fields.description},
+      team_name   = ${fields.teamName},
+      repo_url    = ${fields.repoUrl},
+      supervisor_id = ${fields.supervisorId},
+      supervision_status = CASE
+        WHEN supervision_status = 'declined' AND supervisor_id <> ${fields.supervisorId} THEN 'pending'
+        ELSE supervision_status END,
+      supervision_note = CASE
+        WHEN supervision_status = 'declined' AND supervisor_id <> ${fields.supervisorId} THEN NULL
+        ELSE supervision_note END,
+      supervision_decided_at = CASE
+        WHEN supervision_status = 'declined' AND supervisor_id <> ${fields.supervisorId} THEN NULL
+        ELSE supervision_decided_at END,
+      repo_status = CASE WHEN repo_url IS DISTINCT FROM ${fields.repoUrl} THEN NULL ELSE repo_status END,
+      repo_checked_at = CASE WHEN repo_url IS DISTINCT FROM ${fields.repoUrl} THEN NULL ELSE repo_checked_at END,
+      updated_at = now()
+    WHERE id = ${projectId} AND supervision_status IN ('pending', 'declined')
+    RETURNING id`;
+  return rows[0] ? getProjectById(projectId) : null;
+}
+
+async function decideSupervision(projectId, supervisorId, decision, note) {
+  const sql = getSql();
+  const rows = await sql`
+    UPDATE projects SET
+      supervision_status = ${decision},
+      supervision_note = ${note},
+      supervision_decided_at = now(),
+      updated_at = now()
+    WHERE id = ${projectId}
+      AND supervisor_id = ${supervisorId}
+      AND supervision_status = 'pending'
+      AND (${decision} <> 'accepted'
+           OR (SELECT count(*) FROM project_members m WHERE m.project_id = ${projectId}) >= ${TEAM_MIN})
+    RETURNING id`;
+  return rows[0] ? getProjectById(projectId) : null;
+}
+
+async function reassignSupervisor(projectId, supervisorId) {
+  const sql = getSql();
+  const rows = await sql`
+    UPDATE projects SET supervisor_id = ${supervisorId}, updated_at = now()
+    WHERE id = ${projectId}
+    RETURNING id`;
+  return rows[0] ? getProjectById(projectId) : null;
+}
+
+async function leaveProject(projectId, userId) {
+  const sql = getSql();
+  const rows = await sql`
+    DELETE FROM project_members m
+    WHERE m.project_id = ${projectId} AND m.user_id = ${userId}
+      AND EXISTS (SELECT 1 FROM projects p WHERE p.id = ${projectId}
+                  AND p.supervision_status IN ('pending', 'declined'))
+      AND (SELECT count(*) FROM project_members x WHERE x.project_id = ${projectId}) > 1
+    RETURNING m.user_id`;
+  return rows.length > 0;
+}
+
+async function getRepoCache(projectId) {
+  const sql = getSql();
+  const rows = await sql`
+    SELECT repo_url AS "repoUrl", repo_status AS "status",
+           repo_last_commit_at AS "lastCommitAt", repo_commits_14d AS "commitsLast14Days",
+           repo_checked_at AS "checkedAt"
+    FROM projects WHERE id = ${projectId}`;
+  return rows[0] || null;
+}
+
+async function saveRepoCache(projectId, activity) {
+  const sql = getSql();
+  await sql`
+    UPDATE projects SET
+      repo_status = ${activity.status},
+      repo_last_commit_at = ${activity.lastCommitAt},
+      repo_commits_14d = ${activity.commitsLast14Days},
+      repo_checked_at = now()
+    WHERE id = ${projectId}`;
+}
+
 module.exports = {
+  TEAM_MIN,
+  TEAM_MAX,
+  isEditable,
   isSupervisor,
   findProjectIdForStudent,
+  isMember,
   createProject,
   getProjectById,
   listProjects,
   getProjectForUser,
   listMembers,
+  updateProject,
+  decideSupervision,
+  reassignSupervisor,
+  leaveProject,
+  getRepoCache,
+  saveRepoCache,
   likePattern
 };

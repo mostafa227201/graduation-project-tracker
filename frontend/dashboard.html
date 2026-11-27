@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Graduation Project Tracker</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="page-app">
+<header class="topbar">
+    <a class="brand" href="projects.html">Graduation Project Tracker</a>
+    <nav id="nav" class="nav" aria-label="Main"></nav>
+    <div class="account">
+        <span id="user-line">Loading...</span>
+        <button type="button" id="logout-button" class="ghost">Log out</button>
+    </div>
+</header>
+
+<main class="detail">
+    <section class="panel wide">
+        <div class="project-head">
+            <h1 id="risk-heading">Progress</h1>
+            <button type="button" id="snapshot-button" class="secondary" hidden>Save today's snapshot</button>
+        </div>
+        <p class="hint">Risk is worked out from overdue milestones, rounds of changes, issues left open for over a week and GitHub activity. A private repository counts as unknown, not as inactive.</p>
+        <form id="risk-filter" class="filters" role="search">
+            <div class="field">
+                <label for="risk-level">Risk</label>
+                <select id="risk-level" name="level">
+                    <option value="">Any</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="risk-behind">Schedule</label>
+                <select id="risk-behind" name="behind">
+                    <option value="">Any</option>
+                    <option value="true">Behind schedule</option>
+                    <option value="false">On schedule</option>
+                </select>
+            </div>
+            <button type="submit" class="secondary">Show</button>
+        </form>
+        <p class="totals" id="risk-totals"></p>
+        <p class="message" id="risk-message" aria-live="polite"></p>
+        <div class="table-wrap">
+            <table id="risk-table" hidden>
+                <thead>
+                <tr><th scope="col">Project</th><th scope="col">Risk</th><th scope="col">Approved</th><th scope="col">Next milestone</th><th scope="col">Why</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
+    <div class="admin-only detail-grid two" hidden>
+        <section class="panel">
+            <h2>Milestone deadlines</h2>
+            <form id="deadline-form" novalidate>
+                <label for="deadline-year">Academic year</label>
+                <input id="deadline-year" name="year" type="text" pattern="[0-9]{4}-[0-9]{2}" maxlength="7" placeholder="2026-27" required>
+                <label for="d-proposal">Proposal</label>
+                <input id="d-proposal" name="proposal" type="datetime-local" required>
+                <label for="d-prototype">Prototype</label>
+                <input id="d-prototype" name="prototype" type="datetime-local" required>
+                <label for="d-report">Report</label>
+                <input id="d-report" name="report" type="datetime-local" required>
+                <label for="d-defense">Defense</label>
+                <input id="d-defense" name="defense" type="datetime-local" required>
+                <button type="submit">Save deadlines</button>
+            </form>
+            <p class="message" id="deadline-message" aria-live="polite"></p>
+        </section>
+
+        <section class="panel">
+            <h2>Add a staff account</h2>
+            <p class="hint">Students register themselves. Supervisor and admin accounts are created here.</p>
+            <form id="staff-form" novalidate>
+                <label for="staff-name">Full name</label>
+                <input id="staff-name" name="name" type="text" minlength="2" maxlength="100" required>
+                <label for="staff-email">Email</label>
+                <input id="staff-email" name="email" type="email" maxlength="254" required>
+                <label for="staff-password">First password <span class="label-note">8 to 72 characters</span></label>
+                <input id="staff-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+                <label for="staff-role">Role</label>
+                <select id="staff-role" name="role">
+                    <option value="supervisor">Supervisor</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <button type="submit">Create account</button>
+            </form>
+            <p class="message" id="staff-message" aria-live="polite"></p>
+        </section>
+    </div>
+
+    <section class="panel wide admin-only" hidden>
+        <h2>Users</h2>
+        <form id="user-filter" class="filters four" role="search">
+            <div class="field">
+                <label for="user-search">Name or email</label>
+                <input id="user-search" name="search" type="search" maxlength="100">
+            </div>
+            <div class="field">
+                <label for="user-role">Role</label>
+                <select id="user-role" name="role">
+                    <option value="">Any</option>
+                    <option value="student">Student</option>
+                    <option value="supervisor">Supervisor</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="user-active">Account</label>
+                <select id="user-active" name="active">
+                    <option value="">Any</option>
+                    <option value="true">Active</option>
+                    <option value="false">Disabled</option>
+                </select>
+            </div>
+            <button type="submit" class="secondary">Search</button>
+        </form>
+        <p class="message" id="user-message" aria-live="polite"></p>
+        <div class="table-wrap">
+            <table id="user-table">
+                <thead>
+                <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Project</th><th scope="col">Account</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="js/config.js" defer></script>
+<script src="js/api.js" defer></script>
+<script src="js/ui.js" defer></script>
+<script src="js/dashboard.js" defer></script>
+</body>
+</html>

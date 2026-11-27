@@ -1,0 +1,124 @@
+=== s1 ===
+PASS login ok
+PASS requireAuth sets role FROM DATABASE
+PASS A creates project (team of 1)
+PASS invite B (201), case-insensitive email
+PASS duplicate invite -> 409 ALREADY_INVITED
+PASS invite yourself -> 400
+PASS invite with role field -> 400
+PASS invite C and D (1 member + 3 pending = 4)
+PASS 5th person -> 409 TEAM_FULL (pending invites count)
+PASS non-member invites to someone else's project -> 404
+PASS B sees 1 invitation in /mine
+PASS C tries to answer B's invitation -> 404
+PASS B accepts -> joins team (2 members)
+PASS B answers again -> 409 INVALID_TRANSITION
+PASS C declines
+PASS expired invitation: D accept -> 409 INVITATION_EXPIRED, hidden from /mine
+PASS expired invite no longer blocks: re-invite D (201)
+PASS student already in a project cannot accept another (409)
+PASS member can cancel pending invite; cancel again -> 409
+PASS getProject: members see invitations, supervisor does not
+PASS other supervisor cannot decide (404, not their project)
+PASS team of 1 cannot be accepted -> 409 TEAM_TOO_SMALL
+PASS decline without reason -> 400
+PASS invalid decision value -> 400
+PASS decline with reason -> declined
+PASS decide again -> 409 INVALID_TRANSITION
+PASS edit with status field -> 400
+PASS non-member edit -> 404
+PASS team picks another supervisor after decline -> pending again, note cleared
+PASS old supervisor no longer sees it (404)
+PASS new supervisor accepts -> accepted + ProjectAccepted event
+PASS accepted project: edit -> 409 PROJECT_LOCKED
+PASS accepted project: invite -> 409 PROJECT_LOCKED
+PASS accepted project: D accepts pending invite -> 409 PROJECT_LOCKED
+PASS accepted project: leave -> 409 PROJECT_LOCKED
+PASS leave: last member -> 409, after a teammate joins -> 204
+PASS database trigger refuses a 5th member
+PASS admin reassigns supervisor; same supervisor -> 409
+PASS admin lists users with filters
+PASS admin cannot deactivate self / last admin
+PASS admin deactivates H; again -> 409 NO_CHANGE; unknown user -> 404; "false" string -> 400
+PASS deactivated H: login -> 403 ACCOUNT_DISABLED, old token -> 403
+PASS deactivated H: wrong password still generic 401
+PASS forged admin role in token is ignored (DB role used)
+PASS admin creates staff; student role refused; duplicate -> 409
+PASS deactivated supervisor disappears from drop-down and cannot be chosen
+PASS repo activity: no repo -> status none
+PASS repo activity: private repo -> private_or_missing, then cached
+PASS repo activity: public repo counts commits, sends token, builds URL itself
+PASS logs never contain passwords, tokens or GitHub token
+
+50 passed, 0 failed
+=== s2 ===
+PASS pending project has no milestones yet
+PASS ProjectAccepted event creates 4 milestones in order
+PASS event delivered twice creates nothing new (idempotent)
+PASS event for a project that is not accepted creates nothing
+PASS bad event (no projectId) is ignored safely
+PASS lost event: timeline repairs itself when opened
+PASS access: other team 404, other supervisor 404, admin 200, own supervisor 200
+PASS bad projectId -> 400
+PASS academic year format
+PASS deadlines out of order -> 400
+PASS deadlines bad year / missing type / extra field -> 400
+PASS admin saves deadlines; everyone can read them; milestones show due dates
+PASS prototype before proposal approved -> 409 PREVIOUS_NOT_APPROVED
+PASS no link and no file -> 400; http link -> 400; javascript: link -> 400
+PASS client cannot send status or late -> 400
+PASS other team cannot submit to this milestone (404)
+PASS submit proposal (v1) -> submitted, not late, event sent
+PASS submit again while waiting -> 409 INVALID_TRANSITION
+PASS teammate sees history and can withdraw
+PASS withdraw -> back to not_started, history keeps the withdrawn version
+PASS withdraw when nothing is waiting -> 409
+PASS resubmit -> version 2
+PASS changes_requested -> resubmit (v3); withdraw goes back to changes_requested
+PASS approved milestone cannot be submitted again
+PASS two teammates submit at the same moment: one wins, one gets 409
+PASS late submission is flagged; overdue milestone is calculated
+PASS uploads off locally -> 503 UPLOADS_DISABLED
+PASS upload: exe type -> 400, 25 MB -> 400 FILE_TOO_LARGE, size as string -> 400
+PASS upload: other team -> 404; blocked milestone -> 409
+PASS upload URL is for this milestone only, file name cleaned
+PASS submit with a key from another milestone -> 400
+PASS submit with ".." in key -> 400
+PASS submit before the file reached S3 -> 400 FILE_NOT_UPLOADED
+PASS submit uploaded file -> 201, size read from S3 (not from the client)
+PASS download: team, supervisor, admin get a short link; other team 404
+PASS download of a link submission -> 404 NO_FILE
+PASS safeFileName removes folders and odd characters
+PASS logs contain no file keys or links
+
+38 passed, 0 failed
+=== s3 ===
+PASS review before anything is submitted -> 409
+PASS submission sends a "review waiting" notification to the supervisor (SNS)
+PASS history starts empty; other team 404; admin can read
+PASS other supervisor / admin cannot review -> 404
+PASS bad decision / changes without comment / extra field -> 400
+PASS supervisor raises an issue; validation and other supervisor checked
+PASS approve with an open issue -> 409 OPEN_ISSUES
+PASS database rule also blocks it (approve straight through the service)
+PASS request changes -> milestone changes_requested; team notified without the comment text
+PASS review twice -> 409
+PASS issue rules: who may do what
+PASS team marks it addressed; again -> 409
+PASS resubmit; "addressed" still blocks approval until the supervisor resolves it
+PASS supervisor reopens, then resolves
+PASS approve -> approved, linked to version 2
+PASS after approval: issues closed, no new issues, team can move to prototype
+PASS on track: low risk except "no repository" reason
+PASS one overdue milestone -> behind schedule, medium
+PASS private repo: activity unknown, no points; idle public repo: +2
+PASS stale open issue (> 7 days) adds a point
+PASS filters and access: supervisor sees own projects only; bad filter -> 400
+PASS risk history: disabled locally, other team 404
+PASS nightly job saves one record per project and alerts on new high risk
+PASS still high the next day -> no second alert; rerun same day -> overwrite, no alert
+PASS history endpoint returns snapshots in date order
+PASS admin can run the snapshot on demand (for the demo)
+PASS logs contain no comments, notes or links
+
+27 passed, 0 failed

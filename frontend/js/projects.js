@@ -1,13 +1,5 @@
-// S1 Team and Project Registration page. Owner: Mostafa Zeiad
-// Register a project (students) and view/search the projects the user may see.
-const user = session.user();
-if (!session.token() || !user) {
-  window.location.href = 'index.html';
-  throw new Error('Not logged in'); // stop running the rest of this file
-}
+const user = currentUser;
 
-const userLine = document.querySelector('#user-line');
-const logoutButton = document.querySelector('#logout-button');
 const registerPanel = document.querySelector('#register-panel');
 const projectForm = document.querySelector('#project-form');
 const projectMessage = document.querySelector('#project-message');
@@ -17,59 +9,71 @@ const listHeading = document.querySelector('#list-heading');
 const listMessage = document.querySelector('#list-message');
 const projectsList = document.querySelector('#projects-list');
 
-const ROLE_LABELS = { student: 'Student', supervisor: 'Supervisor', admin: 'Admin' };
-const HEADINGS = { student: 'My project', supervisor: 'Projects I supervise', admin: 'All projects' };
+const invitationsPanel = document.querySelector('#invitations-panel');
+const invitationsList = document.querySelector('#invitations-list');
+const invitationsMessage = document.querySelector('#invitations-message');
+const HEADINGS = { student: 'My project', supervisor: 'Projects you supervise', admin: 'All projects' };
 
-userLine.textContent = `${user.name} (${ROLE_LABELS[user.role] || user.role})`;
 listHeading.textContent = HEADINGS[user.role] || 'Projects';
 
-logoutButton.addEventListener('click', () => {
-  session.clear();
-  window.location.href = 'index.html';
-});
+const STATUS_LABELS = PROJECT_STATUS;
+const MILESTONES = Object.values(MILESTONE_NAMES);
 
-// Small helper: create an element with text (always textContent, never HTML).
-function el(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (className) node.className = className;
-  return node;
+function trackNote(project) {
+  if (project.supervisionStatus === 'accepted') return 'Open the project to see milestones, deadlines and reviews.';
+  if (project.supervisionStatus === 'declined') return 'Open the project to read the reason and choose another supervisor.';
+  if (project.memberCount < 2) return 'Invite at least one teammate: a supervisor can accept teams of 2 to 4.';
+  return `Milestones open once ${project.supervisorName} accepts the project.`;
 }
 
 function renderProjects(projects) {
   projectsList.replaceChildren();
 
   if (projects.length === 0) {
-    projectsList.append(el('p', 'No projects found.', 'hint'));
+    const filtered = filterForm.search.value.trim() || filterForm.status.value;
+    const text = filtered
+      ? 'No projects match this search. Clear the filters to see all.'
+      : user.role === 'student'
+        ? 'You have not registered a project yet. Fill in the form to send it to your supervisor.'
+        : 'No projects yet.';
+    projectsList.append(el('p', text, 'empty'));
     return;
   }
 
   projects.forEach((project) => {
-    const card = el('article', undefined, 'card');
-    const status = el('span', project.supervisionStatus, `badge badge-${project.supervisionStatus}`);
-    const heading = el('h3', project.title);
-    heading.append(' ', status);
+    const status = project.supervisionStatus;
+    const card = el('article', undefined, `project is-${status}`);
 
-    const meta = el('p',
-      `Team: ${project.teamName} | Supervisor: ${project.supervisorName} | Members: ${project.memberCount}`,
-      'meta');
-    const description = el('p', project.description);
-    card.append(heading, meta, description);
+    const head = el('div', undefined, 'project-head');
+    const title = el('h3');
+    const open = el('a', project.title);
+    open.href = `project.html?id=${encodeURIComponent(project.id)}`;
+    title.append(open);
+    head.append(title, el('span', STATUS_LABELS[status] || status, `status is-${status}`));
 
+    const meta = el('p', undefined, 'meta');
+    const members = project.memberCount === 1 ? '1 member' : `${project.memberCount} members`;
+    meta.append(el('span', project.teamName), el('span', `Supervised by ${project.supervisorName}`), el('span', members));
+
+    const track = el('ol', undefined, 'track');
+    track.setAttribute('aria-label', 'Milestones');
+    MILESTONES.forEach((name) => track.append(el('li', name)));
+
+    const foot = el('div', undefined, 'project-foot');
+    foot.append(el('span', `Registered ${new Date(project.createdAt).toLocaleDateString()}`));
     if (project.repoUrl) {
-      const link = el('a', project.repoUrl);
-      link.href = project.repoUrl; // only github.com links pass API validation
+      const link = el('a', project.repoUrl.replace('https://', ''));
+      link.href = project.repoUrl;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      card.append(link);
+      foot.append(link);
     }
 
-    card.append(el('p', `Registered ${new Date(project.createdAt).toLocaleDateString()}`, 'hint'));
+    card.append(head, meta, el('p', project.description, 'description'), track, el('p', trackNote(project), 'track-note'), foot);
     projectsList.append(card);
   });
 }
 
-// View/search: GET /api/projects?search=&status=
 async function loadProjects() {
   const params = new URLSearchParams();
   const search = filterForm.search.value.trim();
@@ -84,10 +88,12 @@ async function loadProjects() {
     renderProjects(projects);
     showMessage(listMessage, '');
 
-    // Students without a project see the registration form.
     const unfiltered = !search && !status;
     if (user.role === 'student' && unfiltered) {
       registerPanel.hidden = projects.length > 0;
+      invitationsPanel.hidden = projects.length > 0;
+      document.querySelector('#side').hidden = projects.length > 0;
+      if (projects.length === 0) loadInvitations();
     }
   } catch (error) {
     showMessage(listMessage, `Could not load projects: ${error.message}`, 'error');
@@ -109,7 +115,6 @@ async function loadSupervisors() {
   }
 }
 
-// Create: POST /api/projects
 projectForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const body = {
@@ -121,7 +126,6 @@ projectForm.addEventListener('submit', async (event) => {
   const repoUrl = projectForm.repoUrl.value.trim();
   if (repoUrl) body.repoUrl = repoUrl;
 
-  // Fast feedback only; the API validates again.
   if (body.title.length < 3) return showMessage(projectMessage, 'Title must have at least 3 characters.', 'error');
   if (body.description.length < 10) return showMessage(projectMessage, 'Description must have at least 10 characters.', 'error');
   if (body.teamName.length < 2) return showMessage(projectMessage, 'Enter a team name.', 'error');
@@ -134,7 +138,7 @@ projectForm.addEventListener('submit', async (event) => {
   try {
     const project = await apiRequest('/projects', { method: 'POST', body });
     projectForm.reset();
-    showMessage(projectMessage, `Project "${project.title}" registered. Waiting for the supervisor to accept.`, 'success');
+    showMessage(projectMessage, `Project registered and sent to ${project.supervisorName}.`, 'success');
     await loadProjects();
   } catch (error) {
     showMessage(projectMessage, error.message, 'error');
@@ -142,6 +146,37 @@ projectForm.addEventListener('submit', async (event) => {
     button.disabled = false;
   }
 });
+
+async function loadInvitations() {
+  try {
+    const invitations = await apiRequest('/invitations/mine');
+    invitationsList.replaceChildren();
+    if (invitations.length === 0) {
+      invitationsList.append(el('p', 'No invitations. A teammate who registered the project can invite you by email.', 'empty'));
+      return;
+    }
+    invitations.forEach((inv) => {
+      const row = el('div', undefined, 'row-card');
+      const text = el('div');
+      text.append(el('strong', inv.projectTitle), el('p', `${inv.teamName} · ${inv.memberCount} member(s) · expires ${formatDate(inv.expiresAt)}`, 'meta-line'));
+      const actions = el('div', undefined, 'row-actions');
+      const answer = (decision) => async () => {
+        try {
+          await apiRequest(`/invitations/${inv.id}`, { method: 'PATCH', body: { decision } });
+          showMessage(invitationsMessage, decision === 'accepted' ? 'You joined the team.' : 'Invitation declined.', 'success');
+          await loadProjects();
+        } catch (error) {
+          showMessage(invitationsMessage, error.message, 'error');
+        }
+      };
+      actions.append(actionButton('Join team', answer('accepted'), ''), actionButton('Decline', answer('declined'), 'ghost'));
+      row.append(text, actions);
+      invitationsList.append(row);
+    });
+  } catch (error) {
+    showMessage(invitationsMessage, `Could not load invitations: ${error.message}`, 'error');
+  }
+}
 
 filterForm.addEventListener('submit', (event) => {
   event.preventDefault();
